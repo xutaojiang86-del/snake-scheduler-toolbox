@@ -1,0 +1,7 @@
+.build-cache/
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.pow

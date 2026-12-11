@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>蛇蝎调度工具箱</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="emblem"><img src="snake.png" alt=""><div><strong>蛇蝎调度</strong><span>CORE LAB</span></div></div>
+    <span class="rail-head">控制台 / 01</span>
+    <nav aria-label="工具">
+      <button type="button" data-view="schedule" aria-current="page"><b>⌘</b>进程调度</button>
+      <button type="button" data-view="isolation"><b>◫</b>线程隔离</button>
+      <button type="button" data-view="system"><b>◷</b>系统设置</button>
+    </nav>
+    <div class="rail-bottom"><i></i><strong id="activity">未应用</strong></div>
+  </aside>
+  <main>
+    <header class="banner">
+      <svg class="contours" viewBox="0 0 400 145" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M200-20q-90 80 38 88t104 110M218-22q-95 84 29 84t113 112M237-23q-96 84 24 79t111 113M255-25q-94 86 18 76t117 113M274-26q-95 88 15 76t119 108M291-29q-91 91 14 71t117 104M309-30q-89 91 13 67t113 111"/>
+      </svg>
+      <div><span class="micro">SNAKE OS / PERFORMANCE</span><h1>蛇蝎调度工具箱</h1></div>
+      <div class="telemetry"><span>处理器拓扑</span><strong id="topology">—</strong><small>物理核 / 逻辑处理器</small></div>
+    </header>
+    <section id="schedule" class="view">
+      <div class="mode-row">
+        <button type="button" class="mode" data-mode="s1" aria-pressed="true"><span>01 / SINGLE CORE</span><strong>S1</strong><small>单首核</small></button>
+        <button type="button" class="mode" data-mode="s2" aria-pressed="false"><span>02 / DUAL CORE</span><strong>S2</strong><small>主副核</small></button>
+      </div>
+      <section class="panel presets" aria-label="通用调度预设">
+        <div class="preset-title"><strong>通用调度预设</strong><span>选好后点击「应用规则」</span></div>
+        <button class="ghost" type="button" data-preset="amd" disabled>AMD 通用 <small>C4</small></button>
+        <button class="ghost" type="button" data-preset="intel" disabled>Intel 通用 <small>C3</small></button>
+        <p id="preset-note" class="muted" role="status" hidden></p>
+      </section>
+      <div class="split">
+        <section class="panel cores-panel">
+          <div class="head"><div><span class="micro">01 / TARGET</span><h2>目标与核心池</h2></div><button class="ghost op" id="refresh" type="button">刷新进程</button></div>
+          <label for="process">目标进程</label>
+          <input id="process-search" type="search" placeholder="按名称或 PID 查找" aria-label="搜索进程">
+          <select id="process" aria-label="目标进程"><option value="">选择正在运行的应用</option></select>
+          <p class="muted target-note" id="target-note" hidden></p>
+          <div class="subhead"><span>物理核心</span><button class="minor" id="fill-cores" type="button">全选核心</button></div>
+          <div id="core-grid" class="core-grid" aria-label="物理核心"></div>
+          <p class="muted" id="core-count">正在读取拓扑</p>
+          <div class="fields two">
+            <label>首核<select id="first"></select></label>
+            <label id="two-core">副核<select id="second"></select></label>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" id="enforce"><span><strong>进程强绑</strong><small>定期复查并恢复进程亲和性</small></span></label>
+            <label><input type="checkbox" id="firstHard"><span><strong>首核强绑</strong><small id="hard-desc">固定选定的关键线程</small></span></label>
+          </div>
+        </section>
+        <div class="schedule-tools">
+        <section class="panel">
+          <div class="head"><div><span class="micro">02 / PRIORITY</span><h2>调度优先级</h2></div></div>
+          <div class="fields priorities">
+            <label>CPU 优先级<select id="cpu"><option value="-1">保持当前</option><option value="0">空闲</option><option value="1">低于正常</option><option value="2">正常</option><option value="3">高于正常</option><option value="4">高</option></select></label>
+            <label>GPU 优先级<select id="gpu"><option value="-1">保持当前</option><option value="0">空闲</option><option value="1">低于正常</option><option value="2">正常</option><option value="3">高于正常</option><option value="4">高</option></select></label>
+            <label>内存优先级<select id="memory"><option value="-1">保持当前</option><option value="1">很低</option><option value="2">低</option><option value="3">中</option><option value="4">低于正常</option><option value="5">正常</option></select></label>
+            <label>I/O 优先级<select id="io"><option value="-1">保持当前</option><option value="0">很低</option><option value="1">低</option><option value="2">正常</option></select></label>
+          </div>
+          <div class="rule-preview" id="preview">选择运行中的进程和物理核心。</div>
+          <div class="actions"><button type="button" class="primary op" id="apply">应用规则</button><button type="button" class="ghost op" id="stop">还原规则</button></div>
+          <p class="muted" id="profile-note">调度和隔离选项会自动记住。</p>
+        </section>
+        <section class="panel optimize-panel" aria-labelledby="optimize-title">
+          <div class="head"><div><span class="micro">03 / SYSTEM TUNING</span><h2 id="optimize-title">一键优化</h2></div></div>
+          <div class="optimize-grid">
+            <button class="ghost op" data-optimize="gpuOptimize" type="button">显卡一键优化<small>NVIDIA 全局驱动设置</small></button>
+            <button class="ghost op" data-optimize="inputOptimize" type="button">键鼠延迟优化<small>鼠标 16 / 键盘 32</small></button>
+            <button class="ghost op" data-optimize="amdPower" type="button">AMD 电源计划<small>首次选择 .pow 文件</small></button>
+            <button class="ghost op" data-optimize="intelPower" type="button">Intel 电源计划<small>首次选择 .pow 文件</small></button>
+          </div>
+          <div class="optimize-restore">
+            <button class="minor op" data-optimize="gpuRestore" data-backup="gpu" type="button" hidden>还原显卡</button>
+            <button class="minor op" data-optimize="inputRestore" data-backup="input" type="button" hidden>还原键鼠</button>
+            <button class="minor op" data-optimize="powerRestore" data-backup="power" type="button" hidden>还原电源计划</button>
+          </div>
+          <p id="optimize-result" class="muted" role="status" hidden></p>
+        </section>
+        </div>
+      </div>
+    </section>
+    <section id="isolation" class="view" hidden>
+      <div class="isolation-layout">
+        <section class="panel isolation-panel"><div class="head"><div><span class="micro">01 / CPU ISOLATION</span><h2>CPU 逻辑线程隔离</h2></div><span class="pill" id="iso-status">未启用</span></div>
+          <p class="muted">每个按钮对应一个 CPU 逻辑线程（LP）。同一物理核上的线程可分开选择，至少留一个 LP 不隔离。</p>
+          <div id="isolation-grid" class="isolation-grid" aria-label="选择隔离逻辑线程"></div>
+          <p class="muted" id="iso-count">尚未选择要隔离的 LP</p>
+          <p class="muted" id="iso-target"></p>
+          <p class="muted" id="iso-effect">隔离范围：当前桌面会话中可管理的应用。</p>
+          <div class="actions"><button type="button" class="primary op" id="isolate">应用隔离</button><button type="button" class="ghost op" id="isolate-off">关闭隔离</button><button type="button" class="minor" id="iso-clear">清空选择</button></div>
+        </section>
+      </div>
+    </section>
+    <section id="system" class="view" hidden>
+      <div class="split">
+        <section class="panel"><div class="head"><div><span class="micro">01 / WIN32</span><h2>Win32 优先级</h2></div><span class="pill" id="win-value">—</span></div>
+          <label>前台时间片策略<select id="win32"><option value="2">2（0x02）</option><option value="26">26（0x1A）</option><option value="40">40（0x28）</option></select></label>
+          <p class="muted">需要管理员权限。首次写入会保存原值；改动后建议注销或重启再对比。</p>
+          <div class="actions"><button class="primary op" id="win-set" type="button">写入预设</button><button class="ghost op" id="win-restore" type="button">还原原值</button></div>
+        </section>
+        <section class="panel"><div class="head"><div><span class="micro">02 / TIMER</span><h2>计时器修改</h2></div><span class="pill" id="tick">—</span></div>
+          <label>请求分辨率（毫秒）<input id="timer" type="number" step="any" value="1" min="0.1" max="16"></label>
+          <p class="muted" id="timer-range">正在读取系统范围</p>
+          <div class="actions"><button class="primary op" id="timer-set" type="button">应用请求</button><button class="ghost op" id="timer-stop" type="button">释放请求</button></div>
+          <p class="muted">请求随工具关闭释放；系统读数也会受其他应用影响。</p>
+        </section>
+      </div>
+      <section class="panel app-settings" aria-labelledby="settings-title">
+        <div class="head"><div><span class="micro">03 / PREFERENCES</span><h2 id="settings-title">启动与窗口</h2></div></div>
+        <div class="settings-row">
+          <label class="setting-toggle" for="startup"><span><strong>开机自动启动</strong><small id="startup-note">登录 Windows 后自动打开工具箱。</small></span><input type="checkbox" id="startup" class="setting op" disabled></label>
+          <button type="button" id="startup-update" class="ghost op" hidden>使用当前版本</button>
+        </div>
+        <div class="settings-row">
+          <label class="setting-toggle" for="auto-bind"><span><strong>启动后自动绑定</strong><small>找到记住的应用后自动应用调度。线程隔离仍需手动开启。</small></span><input type="checkbox" id="auto-bind" class="setting" disabled></label>
+        </div>
+        <div class="settings-row"><div class="closing-option"><span><strong>关闭窗口时</strong><small id="closing-note">退出时结束后台调度并释放计时器请求。</small></span>
+          <div id="close-behavior" class="segmented" role="group" aria-label="关闭窗口时">
+            <button class="op" type="button" data-close="exit" aria-pressed="true" disabled>退出程序</button>
+            <button class="op" type="button" data-close="tray" aria-pressed="false" disabled>最小化到后台</button>
+          </div>
+        </div></div>
+      </section>
+    </section>
+  </main>
+  <footer class="console"><i></i><span id="notice" role="status">就绪</span><span id="access-state" class="pill">读取权限</span><button type="button" class="ghost op" id="elevate" hidden>以管理员重启</button></footer>
+</div>
+</body>
+</html>
